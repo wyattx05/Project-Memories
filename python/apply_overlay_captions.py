@@ -7,10 +7,38 @@ replacing the original media file with the overlaid version.
 
 import os
 import sys
+import re
 from pathlib import Path
-from PIL import Image
+from PIL import Image, UnidentifiedImageError
 import subprocess
 import json
+
+
+def parse_media_filename(filename):
+    """Parse a Snapchat export filename into a base id, kind, and extension."""
+    parts = filename.rsplit('.', 1)
+    if len(parts) != 2:
+        return None
+
+    stem, ext = parts
+    ext = ext.lower()
+
+    if ext == 'json':
+        return None
+
+    for suffix in ('-main', '_main'):
+        if stem.endswith(suffix):
+            return stem[:-len(suffix)], 'main', ext
+
+    for suffix in ('-overlay', '_overlay'):
+        if stem.endswith(suffix):
+            return stem[:-len(suffix)], 'overlay', ext
+
+    overlay_match = re.match(r'^(.*?)(?:[_-]overlay(?:[_-]\d+)?)$', stem)
+    if overlay_match:
+        return overlay_match.group(1), 'overlay', ext
+
+    return stem, 'main', ext
 
 def get_media_base_files(memories_dir):
     """
@@ -23,39 +51,46 @@ def get_media_base_files(memories_dir):
         filepath = os.path.join(memories_dir, filename)
         if not os.path.isfile(filepath):
             continue
-        
-        # Extract the base name (before _main, _overlay, or final extension)
-        parts = filename.rsplit('.', 1)
-        if len(parts) != 2:
+
+        parsed = parse_media_filename(filename)
+        if not parsed:
             continue
-        
-        name, ext = parts
-        
-        # Skip JSON metadata files
-        if ext.lower() == 'json':
-            continue
-        
-        # Get base identifier (e.g., "20251212_034909_6" from "20251212_034909_6_main")
-        if name.endswith('_main'):
-            base_id = name[:-5]  # Remove "_main"
-        elif '_overlay_' in name:
-            base_id = name.split('_overlay_')[0]
-        else:
-            # File without _main or _overlay suffix, treat as standalone
-            base_id = name
+
+        base_id, kind, ext = parsed
         
         if base_id not in files:
             files[base_id] = {'main': None, 'overlays': [], 'json': None}
-        
-        if name.endswith('_main'):
-            files[base_id]['main'] = (filename, ext.lower())
-        elif '_overlay_' in name:
-            files[base_id]['overlays'].append((filename, ext.lower()))
+
+        if kind == 'overlay':
+            files[base_id]['overlays'].append((filename, ext))
         else:
-            # Standalone file (no _main or _overlay)
-            files[base_id]['main'] = (filename, ext.lower())
+            files[base_id]['main'] = (filename, ext)
     
     return files
+
+def normalize_overlay_image(overlay_path, temp_overlay_path):
+    """Save any Pillow-readable overlay as a real PNG for ffmpeg/image compositing."""
+    overlay_path = Path(overlay_path)
+    temp_overlay_path = Path(temp_overlay_path)
+
+    with open(overlay_path, 'rb') as f:
+        header = f.read(8)
+
+    if header[4:8] == b'SCOF':
+        print(" (unsupported SCOF overlay; skipped)")
+        return None
+
+    try:
+        with Image.open(overlay_path) as overlay_img:
+            overlay_img = overlay_img.convert('RGBA')
+            overlay_img.save(temp_overlay_path, format='PNG')
+            return temp_overlay_path
+    except UnidentifiedImageError:
+        print(" (unsupported overlay image; skipped)")
+        return None
+    except Exception as e:
+        print(f" (error reading overlay: {e})")
+        return None
 
 def apply_overlay_to_image(main_path, overlay_path, output_path):
     """Apply a PNG overlay to an image and save the result"""
@@ -241,39 +276,50 @@ def process_memories(memories_dir):
             
             # Create temporary output path
             temp_output = memories_dir / f"{base_id}_with_overlay.{main_ext}"
-            
-            # Apply overlay based on media type
-            if main_ext.lower() in ['jpg', 'jpeg', 'png']:
-                success = apply_overlay_to_image(str(main_path), str(overlay_path), str(temp_output))
-            elif main_ext.lower() in ['mp4', 'mov', 'avi']:
-                success = apply_overlay_to_video(str(main_path), str(overlay_path), str(temp_output))
-            else:
-                print(f" (unsupported format: {main_ext})")
+            temp_overlay = memories_dir / f"{base_id}_normalized_overlay.png"
+            normalized_overlay = normalize_overlay_image(overlay_path, temp_overlay)
+
+            if not normalized_overlay:
+                skipped_count += 1
                 continue
             
-            if success:
-                print(" ✓")
+            # Apply overlay based on media type
+            try:
+                if main_ext.lower() in ['jpg', 'jpeg', 'png']:
+                    success = apply_overlay_to_image(str(main_path), str(normalized_overlay), str(temp_output))
+                elif main_ext.lower() in ['mp4', 'mov', 'avi']:
+                    success = apply_overlay_to_video(str(main_path), str(normalized_overlay), str(temp_output))
+                else:
+                    print(f" (unsupported format: {main_ext})")
+                    skipped_count += 1
+                    continue
                 
-                # Replace original with overlaid version
-                try:
-                    os.replace(str(temp_output), str(main_path))
-                    print(f"    Replaced original with overlaid version")
+                if success:
+                    print(" ✓")
                     
-                    # Delete the overlay file since it's now merged
-                    overlay_path.unlink()
-                    print(f"    Deleted overlay: {overlay_filename}")
-                    
-                    processed_count += 1
-                except Exception as e:
-                    print(f"    Error replacing file: {e}")
+                    # Replace original with overlaid version
+                    try:
+                        os.replace(str(temp_output), str(main_path))
+                        print(f"    Replaced original with overlaid version")
+                        
+                        # Delete the overlay file since it's now merged
+                        overlay_path.unlink()
+                        print(f"    Deleted overlay: {overlay_filename}")
+                        
+                        processed_count += 1
+                    except Exception as e:
+                        print(f"    Error replacing file: {e}")
+                        # Clean up temp file
+                        if temp_output.exists():
+                            temp_output.unlink()
+                else:
+                    print(" ✗")
                     # Clean up temp file
                     if temp_output.exists():
                         temp_output.unlink()
-            else:
-                print(" ✗")
-                # Clean up failed temp file
-                if temp_output.exists():
-                    temp_output.unlink()
+            finally:
+                if temp_overlay.exists():
+                    temp_overlay.unlink()
         
         print()
     
@@ -287,10 +333,10 @@ if __name__ == "__main__":
     if len(sys.argv) > 1:
         memories_dir = sys.argv[1]
     else:
-        # Default to snapchat_memories folder in current directory
-        memories_dir = "./snapchat_memories"
+        # Default to memories_folder in current directory
+        memories_dir = "./memories_folder"
     
-    print(f"Processing Snapchat memories in: {memories_dir}")
+    print(f"Processing memories in: {memories_dir}")
     print()
     
     process_memories(memories_dir)

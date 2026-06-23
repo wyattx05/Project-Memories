@@ -1,3 +1,2 @@
-# Python dependencies for Snapchat Memories scripts
+Pillow
 requests
-pillow

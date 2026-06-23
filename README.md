@@ -1,11 +1,13 @@
-# <img src="assets/icons/Icon-Design final.png" alt="Project Memories Icon" width="48" height="48" align="center"> Project-Memories
+# <img src="assets/icons/snapchat-memories-1024x1024.png" alt="Project Memories Icon" width="48" height="48" align="center"> Project-Memories
 
 With Snapchat now making you pay to store your memories, I wanted to create an easy way for anyone to save and view their memories in an interface similar to the Snapchat experience we all love.
 
-This repository includes Python scripts to download and curate your memories (preserving all metadata and captions) plus an Electron desktop app that provides a Snapchat-like interface for browsing your saved memories offline.
+This repository includes Python scripts to curate your memories (preserving all metadata and captions) plus an Electron app that provides a Snapchat-like memories interface for browsing your saved memories offline at ease.
 
 ## Update June 2026
-Currently working on downloading all of my memories, I have noticed some changes when requesting data and plan to update this soon once!
+This app is updated to now support large ammounts of memories. I have tested it with 13k memories.
+
+I have noticed my snapchat memories now actually download when I request my data requirng me to change up my Python scripts. I don't know if this is the case for everyone so I have included older scripts in the Python folder that should help if you only have the JSON file avalible.
 
 ## ✨ Features
 
@@ -62,7 +64,7 @@ xattr -cr "Snapchat Memories Viewer.app"
 **Now you can open it normally**
 
 
-**Why does this happen?** This app is open-source and I do not have an Apple Developer Account. The app is completely safe - you can review the source code yourself!
+**Why does this happen?** This app is open-source and I do not have an Apple Developer Account. The app is completely safe - you can review the source code yourself! - if you would rather you can clone this repo and build the app yourself.
 
 #### Windows Installation
 
@@ -72,29 +74,34 @@ Download the installer and run it. Windows Defender might show a warning - click
 
 1. Visit [Snapchat's Download My Data](https://accounts.snapchat.com/accounts/downloadmydata)
 2. Request your data export
-3. Download the JSON file from the email Snapchat sends you
+3. Download all the zip files of your memories
+
+At this point you should have all your memories, overlays, and metadata in raw form
+
+5. Combine all your memories into a single folder named **memories_folder** - make sure to include the signle JSON file in that folder
 
 ### Step 3: Process Your Memories
 
 Run the Python scripts in order:
 
 ```bash
-# 1. Download all media files
-python python/download_snapchat_memories.py <path-to-snapchat-json>
 
-# 2. Add captions/overlays (optional)
-python python/apply_overlay_captions.py <memories-folder>
+# 1. Add captions/overlays
+python python/apply_overlay_captions.py
 
-# 3. Add location names (optional)
-python python/add_location_names.py <memories-folder>
+# 2. Add location names
+python python/add_location_names.py
+
+# 3. Add filenames to JSON
+python python/attach_filenames_to_json.py
 ```
-- Use `--force` to re-process files that already have location names
+### This should curate your memories to work with the electron app. if your snapchat memories didn't come downloaded in the zip files, refer to my downloader script also in the Python folder.
 
 
 ### Step 4: View Your Memories
 
 1. Open the app and click the 📁 button
-2. Select your processed memories folder
+2. Select your processed memories_folder
 3. Enjoy your memories offline!
 
 ## 🛠️ Tech Stack

@@ -115,56 +115,52 @@ function setupFolderSelection() {
 async function processFiles(files, folderPath) {
     // Clear existing memories
     memoriesData = [];
-    
-    // Create a map to match JSON files with their media files
-    const fileMap = {};
-    
-    files.forEach(file => {
-        const baseName = file.name.split('.')[0];
-        if (!fileMap[baseName]) {
-            fileMap[baseName] = {};
-        }
-        fileMap[baseName][file.name] = file;
-    });
+
+    const mediaLookup = buildMediaLookup(files);
     
     // Process JSON files
     const jsonFiles = files.filter(f => f.type === 'json');
-    
+
     for (const file of jsonFiles) {
         try {
             const data = JSON.parse(file.content);
-            const baseName = file.name.split('.')[0];
-            
-            // Find matching media file
-            let mediaFile = null;
-            let mediaUrl = null;
-            const mediaExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.mp4', '.mov', '.webm'];
-            
-            for (const ext of mediaExtensions) {
-                const mediaName = baseName + ext;
-                if (fileMap[baseName] && fileMap[baseName][mediaName]) {
-                    mediaFile = fileMap[baseName][mediaName];
-                    // Read file as data URL for proper loading in Electron
-                    const result = await window.electron.readFileAsDataUrl(mediaFile.path);
-                    if (result.success) {
-                        mediaUrl = result.dataUrl;
+
+            if (Array.isArray(data['Saved Media'])) {
+                for (const item of data['Saved Media']) {
+                    const mediaFile = findMediaFile(item, mediaLookup);
+                    if (!mediaFile) {
+                        continue;
                     }
-                    break;
+                    const mediaUrl = await getMediaUrl(mediaFile);
+                    memoriesData.push(createMemoryRecord(item, mediaFile, mediaUrl));
                 }
+                continue;
             }
-            
-            memoriesData.push({
-                filename: file.name,
-                date: data['Date'] || '',
-                mediaType: data['Media Type'] || 'Unknown',
-                location: data['Location'] || 'Unknown location',
-                locationName: data['Location Name'] || null,
-                mediaFile: mediaFile,
-                mediaUrl: mediaUrl,
-                mediaName: mediaFile ? mediaFile.name : null
-            });
         } catch (e) {
             console.error(`Failed to process ${file.name}:`, e);
+        }
+    }
+
+    // Fall back to the older export layout where each memory has its own JSON sidecar.
+    if (memoriesData.length === 0) {
+        for (const file of jsonFiles) {
+            try {
+                const data = JSON.parse(file.content);
+
+                if (Array.isArray(data['Saved Media'])) {
+                    continue;
+                }
+
+                const baseName = getFileBaseName(file.name);
+                const mediaFile = findMediaFile(data, mediaLookup, baseName);
+                if (!mediaFile) {
+                    continue;
+                }
+                const mediaUrl = await getMediaUrl(mediaFile);
+                memoriesData.push(createMemoryRecord(data, mediaFile, mediaUrl, file.name));
+            } catch (e) {
+                console.error(`Failed to process ${file.name}:`, e);
+            }
         }
     }
     
@@ -183,6 +179,78 @@ async function processFiles(files, folderPath) {
     
     // Save to persistent storage
     await saveMemoriesData();
+}
+
+function getFileBaseName(fileName) {
+    const lastDot = fileName.lastIndexOf('.');
+    return lastDot === -1 ? fileName : fileName.slice(0, lastDot);
+}
+
+function buildMediaLookup(files) {
+    const byName = {};
+    const byBaseName = {};
+
+    files.filter(file => file.type === 'media').forEach(file => {
+        const lowerName = file.name.toLowerCase();
+        const lowerBaseName = getFileBaseName(file.name).toLowerCase();
+
+        byName[lowerName] = file;
+
+        if (!byBaseName[lowerBaseName]) {
+            byBaseName[lowerBaseName] = [];
+        }
+        byBaseName[lowerBaseName].push(file);
+    });
+
+    return { byName, byBaseName };
+}
+
+function findMediaFile(memoryData, mediaLookup, fallbackBaseName = null) {
+    const exportedFileName = memoryData['Filename'];
+
+    if (exportedFileName) {
+        const exactMatch = mediaLookup.byName[exportedFileName.toLowerCase()];
+        if (exactMatch) {
+            return exactMatch;
+        }
+
+        const exportedBaseName = getFileBaseName(exportedFileName).toLowerCase();
+        if (mediaLookup.byBaseName[exportedBaseName]) {
+            return mediaLookup.byBaseName[exportedBaseName][0];
+        }
+    }
+
+    if (fallbackBaseName && mediaLookup.byBaseName[fallbackBaseName.toLowerCase()]) {
+        return mediaLookup.byBaseName[fallbackBaseName.toLowerCase()][0];
+    }
+
+    return null;
+}
+
+async function getMediaUrl(mediaFile) {
+    if (!mediaFile) {
+        return null;
+    }
+
+    if (mediaFile.fileUrl) {
+        return mediaFile.fileUrl;
+    }
+
+    const result = await window.electron.getFileUrl(mediaFile.path);
+    return result.success ? result.fileUrl : null;
+}
+
+function createMemoryRecord(memoryData, mediaFile, mediaUrl, fallbackFilename = null) {
+    return {
+        filename: memoryData['Filename'] || fallbackFilename || (mediaFile ? mediaFile.name : 'Unknown file'),
+        date: memoryData['Date'] || '',
+        mediaType: memoryData['Media Type'] || 'Unknown',
+        location: memoryData['Location'] || 'Unknown location',
+        locationName: memoryData['Location Name'] || null,
+        mediaFile: mediaFile,
+        mediaUrl: mediaUrl,
+        mediaName: mediaFile ? mediaFile.name : (memoryData['Filename'] || null)
+    };
 }
 
 /**
@@ -232,15 +300,12 @@ async function loadMemoriesData() {
             return false;
         }
         
-        // Restore memories data and reload media as data URLs
+        // Restore memories data and use file URLs so large libraries are not loaded into memory.
         memoriesData = [];
         for (const m of result.data) {
             let mediaUrl = null;
             if (m.mediaPath) {
-                const fileResult = await window.electron.readFileAsDataUrl(m.mediaPath);
-                if (fileResult.success) {
-                    mediaUrl = fileResult.dataUrl;
-                }
+                mediaUrl = await getMediaUrl({ path: m.mediaPath });
             }
             
             memoriesData.push({

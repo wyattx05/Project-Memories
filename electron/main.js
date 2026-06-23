@@ -2,6 +2,7 @@ const { app, BrowserWindow, ipcMain, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs').promises;
 const { spawn } = require('child_process');
+const { pathToFileURL } = require('url');
 
 let mainWindow;
 
@@ -78,6 +79,7 @@ async function readDirectoryRecursive(dirPath) {
           fileList.push({
             name: entry.name,
             path: fullPath,
+            fileUrl: pathToFileURL(fullPath).href,
             type: 'media',
             content: null // Media files are accessed directly by path
           });
@@ -122,6 +124,21 @@ function setupIpcHandlers() {
       };
     } catch (error) {
       console.error('Error reading file:', error);
+      return { success: false, error: error.message };
+    }
+  });
+
+  /**
+   * IPC Handler: Convert a local file path to a browser-safe file URL
+   */
+  ipcMain.handle('get-file-url', async (event, filePath) => {
+    try {
+      return {
+        success: true,
+        fileUrl: pathToFileURL(filePath).href
+      };
+    } catch (error) {
+      console.error('Error creating file URL:', error);
       return { success: false, error: error.message };
     }
   });

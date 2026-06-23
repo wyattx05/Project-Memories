@@ -104,5 +104,14 @@ contextBridge.exposeInMainWorld('electron', {
    */
   readFileAsDataUrl: (filePath) => {
     return ipcRenderer.invoke('read-file-as-data-url', filePath);
+  },
+
+  /**
+   * Convert a local file path to a browser-safe file URL
+   * @param {string} filePath - Path to the file
+   * @returns {Promise<{success: boolean, fileUrl?: string, error?: string}>}
+   */
+  getFileUrl: (filePath) => {
+    return ipcRenderer.invoke('get-file-url', filePath);
   }
 });

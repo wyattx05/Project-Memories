@@ -22,6 +22,9 @@ from pathlib import Path
 import requests
 
 
+DEFAULT_MEMORIES_PATH = Path(__file__).parent / "memories_folder" / "memories_history.json"
+
+
 def extract_coordinates(location_string):
     """
     Extract latitude and longitude from location string.
@@ -196,115 +199,180 @@ def reverse_geocode(lat, lon):
         return None
 
 
-def process_memories_folder(folder_path, force=False):
-    """
-    Process all JSON files in the memories folder and add location names.
-    
-    Args:
-        folder_path (str): Path to the memories folder
-        force (bool): If True, re-process files even if they already have location names
-    """
-    folder = Path(folder_path)
-    
-    if not folder.exists() or not folder.is_dir():
-        print(f"❌ Error: '{folder_path}' is not a valid directory")
+def process_location_record(record, record_label, force, location_cache):
+    """Add a location name to a single memory record."""
+    if "Location Name" in record and not force:
+        print(f"⏭️  Skipping {record_label} (already has location name)")
+        return "skipped"
+
+    location_str = record.get("Location", "")
+    coords = extract_coordinates(location_str)
+
+    if not coords:
+        print(f"⏭️  Skipping {record_label} (no coordinates)")
+        record["Location Name"] = "Unknown location"
+        return "skipped"
+
+    lat, lon = coords
+    coord_key = f"{round(lat, 2)},{round(lon, 2)}"
+
+    if coord_key in location_cache:
+        location_name = location_cache[coord_key]
+        print(f"✓ {record_label}: {location_name} (cached)")
+    else:
+        time.sleep(1)
+        location_name = reverse_geocode(lat, lon)
+
+        if location_name:
+            location_cache[coord_key] = location_name
+            print(f"✓ {record_label}: {location_name}")
+        else:
+            lat_dir = "N" if lat >= 0 else "S"
+            lon_dir = "E" if lon >= 0 else "W"
+            location_name = f"{abs(lat):.2f}°{lat_dir}, {abs(lon):.2f}°{lon_dir}"
+            location_cache[coord_key] = location_name
+            print(f"⚠️  {record_label}: {location_name} (geocoding failed)")
+
+    record["Location Name"] = location_name
+    return "processed"
+
+
+def process_memories_file(file_path, force=False):
+    """Process a single memories JSON file."""
+    json_file = Path(file_path)
+
+    if not json_file.exists() or not json_file.is_file():
+        print(f"❌ Error: '{file_path}' is not a valid JSON file")
         return
-    
-    # Find all JSON files
-    json_files = list(folder.rglob("*.json"))
-    
+
+    try:
+        with open(json_file, 'r', encoding='utf-8') as f:
+            data = json.load(f)
+
+        location_cache = {}
+        processed = 0
+        skipped = 0
+        errors = 0
+
+        if isinstance(data, dict) and isinstance(data.get("Saved Media"), list):
+            records = data["Saved Media"]
+            print(f"Found {len(records)} memories in {json_file.name}")
+            print("Starting to add location names...\n")
+
+            for index, record in enumerate(records, start=1):
+                if not isinstance(record, dict):
+                    skipped += 1
+                    continue
+
+                record_label = record.get("Date", f"Saved Media #{index}")
+                try:
+                    result = process_location_record(record, record_label, force, location_cache)
+                    if result == "processed":
+                        processed += 1
+                    else:
+                        skipped += 1
+                except Exception as e:
+                    print(f"❌ Error processing {record_label}: {e}")
+                    errors += 1
+
+        elif isinstance(data, dict):
+            print(f"Found legacy single-memory JSON in {json_file.name}")
+            print("Starting to add location names...\n")
+
+            result = process_location_record(data, json_file.name, force, location_cache)
+            if result == "processed":
+                processed += 1
+            else:
+                skipped += 1
+
+        elif isinstance(data, list):
+            print(f"Found {len(data)} memories in {json_file.name}")
+            print("Starting to add location names...\n")
+
+            for index, record in enumerate(data, start=1):
+                if not isinstance(record, dict):
+                    skipped += 1
+                    continue
+
+                record_label = record.get("Date", f"Saved Media #{index}")
+                try:
+                    result = process_location_record(record, record_label, force, location_cache)
+                    if result == "processed":
+                        processed += 1
+                    else:
+                        skipped += 1
+                except Exception as e:
+                    print(f"❌ Error processing {record_label}: {e}")
+                    errors += 1
+
+        else:
+            print(f"❌ Unsupported JSON structure in '{file_path}'")
+            return
+
+        with open(json_file, 'w', encoding='utf-8') as f:
+            json.dump(data, f, indent=2, ensure_ascii=False)
+
+        print(f"\n{'='*50}")
+        print(f"Processing complete!")
+        print(f"  Processed: {processed}")
+        print(f"  Skipped: {skipped}")
+        print(f"  Errors: {errors}")
+        print(f"{'='*50}")
+
+    except Exception as e:
+        print(f"❌ Error processing {json_file.name}: {e}")
+
+
+def process_memories_path(path, force=False):
+    """Process either a single JSON file or a directory of JSON files."""
+    target = Path(path)
+
+    if target.is_file():
+        process_memories_file(target, force=force)
+        return
+
+    if not target.exists() or not target.is_dir():
+        print(f"❌ Error: '{path}' is not a valid file or directory")
+        return
+
+    json_files = sorted(target.rglob("*.json"))
+
     if not json_files:
-        print(f"❌ No JSON files found in '{folder_path}'")
+        print(f"❌ No JSON files found in '{path}'")
         return
-    
+
+    preferred_file = target / "memories_history.json"
+    if preferred_file in json_files:
+        process_memories_file(preferred_file, force=force)
+        return
+
+    if len(json_files) == 1:
+        process_memories_file(json_files[0], force=force)
+        return
+
     print(f"Found {len(json_files)} JSON files")
     print("Starting to add location names...\n")
-    
-    processed = 0
-    skipped = 0
-    errors = 0
-    
-    # Track unique locations to avoid repeated geocoding
-    location_cache = {}
-    
+
     for json_file in json_files:
-        try:
-            # Read JSON file
-            with open(json_file, 'r', encoding='utf-8') as f:
-                data = json.load(f)
-            
-            # Check if already has location name (skip unless force mode)
-            if "Location Name" in data and not force:
-                print(f"⏭️  Skipping {json_file.name} (already has location name)")
-                skipped += 1
-                continue
-            
-            # Extract coordinates
-            location_str = data.get("Location", "")
-            coords = extract_coordinates(location_str)
-            
-            if not coords:
-                print(f"⏭️  Skipping {json_file.name} (no coordinates)")
-                data["Location Name"] = "Unknown location"
-                skipped += 1
-            else:
-                lat, lon = coords
-                coord_key = f"{round(lat, 2)},{round(lon, 2)}"
-                
-                # Check cache first
-                if coord_key in location_cache:
-                    location_name = location_cache[coord_key]
-                    print(f"✓ {json_file.name}: {location_name} (cached)")
-                else:
-                    # Geocode with rate limiting (1 request per second)
-                    time.sleep(1)
-                    
-                    location_name = reverse_geocode(lat, lon)
-                    
-                    if location_name:
-                        location_cache[coord_key] = location_name
-                        print(f"✓ {json_file.name}: {location_name}")
-                    else:
-                        # Fallback to formatted coordinates
-                        lat_dir = "N" if lat >= 0 else "S"
-                        lon_dir = "E" if lon >= 0 else "W"
-                        location_name = f"{abs(lat):.2f}°{lat_dir}, {abs(lon):.2f}°{lon_dir}"
-                        location_cache[coord_key] = location_name
-                        print(f"⚠️  {json_file.name}: {location_name} (geocoding failed)")
-                
-                data["Location Name"] = location_name
-                processed += 1
-            
-            # Write updated JSON back to file
-            with open(json_file, 'w', encoding='utf-8') as f:
-                json.dump(data, f, indent=2, ensure_ascii=False)
-        
-        except Exception as e:
-            print(f"❌ Error processing {json_file.name}: {e}")
-            errors += 1
-    
-    # Summary
-    print(f"\n{'='*50}")
-    print(f"Processing complete!")
-    print(f"  Processed: {processed}")
-    print(f"  Skipped: {skipped}")
-    print(f"  Errors: {errors}")
-    print(f"{'='*50}")
+        process_memories_file(json_file, force=force)
 
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Add location names to Snapchat Memories JSON files using reverse geocoding.",
+        description="Add location names to Snapchat Memories exports using reverse geocoding.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""Examples:
-  python add_location_names.py ~/Downloads/snapchat_memories
+  python add_location_names.py
+  python add_location_names.py ~/Downloads/snapchat_memories/memories_history.json
   python add_location_names.py ~/Downloads/snapchat_memories --force
 """
     )
     
     parser.add_argument(
-        "memories_folder",
-        help="Path to the folder containing Snapchat Memories files"
+        "memories_path",
+        nargs="?",
+        default=str(DEFAULT_MEMORIES_PATH),
+        help="Path to the Memories JSON file or folder containing JSON files"
     )
     
     parser.add_argument(
@@ -315,7 +383,7 @@ def main():
     
     args = parser.parse_args()
     
-    process_memories_folder(args.memories_folder, force=args.force)
+    process_memories_path(args.memories_path, force=args.force)
 
 
 if __name__ == "__main__":

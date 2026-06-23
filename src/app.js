@@ -15,6 +15,59 @@ const locationCache = {};
 // Current displayed memory context
 let currentMemoryIndex = -1;
 let currentMemoryList = [];
+let lazyVideoObserver = null;
+
+function getVideoPreviewUrl(mediaUrl) {
+    if (!mediaUrl || mediaUrl.startsWith('data:') || mediaUrl.includes('#t=')) {
+        return mediaUrl;
+    }
+
+    return `${mediaUrl}#t=0.1`;
+}
+
+function loadVideoThumbnail(video) {
+    if (!video || !video.dataset.src || video.src) {
+        return;
+    }
+
+    video.src = video.dataset.src;
+    video.load();
+}
+
+function getLazyVideoObserver() {
+    if (!window.IntersectionObserver) {
+        return null;
+    }
+
+    if (!lazyVideoObserver) {
+        lazyVideoObserver = new IntersectionObserver((entries) => {
+            entries.forEach((entry) => {
+                if (entry.isIntersecting) {
+                    loadVideoThumbnail(entry.target);
+                    lazyVideoObserver.unobserve(entry.target);
+                }
+            });
+        }, {
+            rootMargin: '600px'
+        });
+    }
+
+    return lazyVideoObserver;
+}
+
+function setupVideoThumbnail(video, mediaUrl) {
+    video.muted = true;
+    video.playsInline = true;
+    video.preload = 'metadata';
+    video.dataset.src = getVideoPreviewUrl(mediaUrl);
+
+    const observer = getLazyVideoObserver();
+    if (observer) {
+        observer.observe(video);
+    } else {
+        loadVideoThumbnail(video);
+    }
+}
 
 /**
  * Parse date string from JSON (format: "2025-12-11 00:57:27 UTC")
@@ -25,9 +78,15 @@ function parseMemoryDate(dateString) {
     if (!dateString) {
         return new Date(NaN);
     }
-    const cleanDate = dateString.replace(' UTC', '').trim();
-    const date = new Date(cleanDate);
-    return date;
+
+    const cleanDate = dateString.trim();
+    const utcMatch = cleanDate.match(/^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) UTC$/);
+
+    if (utcMatch) {
+        return new Date(`${utcMatch[1]}T${utcMatch[2]}Z`);
+    }
+
+    return new Date(cleanDate);
 }
 
 /**
@@ -163,7 +222,7 @@ function generateFlashbacks() {
                 </div>
             `;
             if (isVideo) {
-                item.querySelector('video').src = memory.mediaUrl;
+                setupVideoThumbnail(item.querySelector('video'), memory.mediaUrl);
             } else {
                 item.querySelector('img').src = memory.mediaUrl;
             }
@@ -217,7 +276,7 @@ function generateMemories() {
                 </div>
             `;
             if (isVideo) {
-                item.querySelector('video').src = memory.mediaUrl;
+                setupVideoThumbnail(item.querySelector('video'), memory.mediaUrl);
             } else {
                 item.querySelector('img').src = memory.mediaUrl;
             }
@@ -329,7 +388,7 @@ function generateYears() {
                         </div>
                     `;
                     if (isVideo) {
-                        item.querySelector('video').src = memory.mediaUrl;
+                        setupVideoThumbnail(item.querySelector('video'), memory.mediaUrl);
                     } else {
                         item.querySelector('img').src = memory.mediaUrl;
                     }
@@ -423,7 +482,7 @@ function generatePlaces() {
                     </div>
                 `;
                 if (isVideo) {
-                    item.querySelector('video').src = memory.mediaUrl;
+                    setupVideoThumbnail(item.querySelector('video'), memory.mediaUrl);
                 } else {
                     item.querySelector('img').src = memory.mediaUrl;
                 }
