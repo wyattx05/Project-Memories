@@ -82,6 +82,9 @@ At this point you should have all your memories, overlays, and metadata in raw f
 
 ### Step 3: Process Your Memories
 
+Place the scripts in the parent folder where the memories folder is being stored. Then, make sure the memories folder is named memories. It should be by default.
+Also make sure to copy the memories_history.json file from the json folder into the memories folder for the last script to run and the memories viewer application to work.
+
 Run the Python scripts in order:
 
 ```bash
