@@ -22,7 +22,7 @@ from pathlib import Path
 import requests
 
 
-DEFAULT_MEMORIES_PATH = Path(__file__).parent / "memories_folder" / "memories_history.json"
+DEFAULT_MEMORIES_PATH = Path(__file__).parent / "memories" / "memories_history.json"
 
 
 def extract_coordinates(location_string):

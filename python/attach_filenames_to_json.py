@@ -19,7 +19,7 @@ import re
 from pathlib import Path
 
 
-DEFAULT_MEMORIES_DIR = Path(__file__).parent / "memories_folder"
+DEFAULT_MEMORIES_DIR = Path(__file__).parent / "memories"
 MEDIA_EXTENSIONS = {".jpg", ".jpeg", ".png", ".mp4", ".mov", ".avi", ".webm"}
 VIDEO_EXTENSIONS = {".mp4", ".mov", ".avi", ".webm"}
 REMOVED_FIELDS = ("Download Link", "Media Download Url", "Is Overlay", "FilenameMatched")

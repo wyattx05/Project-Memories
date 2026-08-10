@@ -333,8 +333,8 @@ if __name__ == "__main__":
     if len(sys.argv) > 1:
         memories_dir = sys.argv[1]
     else:
-        # Default to memories_folder in current directory
-        memories_dir = "./memories_folder"
+        # Default to memories in current directory
+        memories_dir = "./memories"
     
     print(f"Processing memories in: {memories_dir}")
     print()
