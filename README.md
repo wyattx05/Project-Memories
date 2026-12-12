@@ -1,4 +1,4 @@
-# <img src="assets/icons/snapchat-memories-iOS-Default-1024@1x.png" alt="Project Memories Icon" width="48" height="48" align="center"> Project-Memories
+<h1 align="center"><img src="assets/icons/snapchat-memories-iOS-Default-1024@1x.png" alt="Project Memories icon" width="48" height="48" style="vertical-align: middle; margin-right: 12px;">Project Memories</h1>
 
 A place to store and view your snapchat memories on-device in an app like experince.
 
@@ -9,13 +9,13 @@ This repository has two things:
 
 ## ✨ App Features
 
-- 📱 **Snapchat-Like Interface** - Familiar dark & light mode UI
+- 📱 **Snapchat-Like Interface** - Familiar user interface
 - 🗓️ **Multiple View Modes** - Home, Years, and Places tabs
 - 🗺️ **Location Grouping** - Automatic reverse geocoding for place names
 - 📅 **Year Organization** - Browse memories by year and month
 - 🎬 **Full Media Support** - View images and videos with complete metadata
-- ✨ **Flashbacks** - Random memory flashbacks just like Snapchat
-- 🔒 **Privacy First** - Everything runs locally, your data never leaves your device
+- ✨ **Flashbacks** - Random memory flashbacks
+- 🔒 **Privacy First** - No internet required to view memories, all local
 
 ## Screenshots
 
@@ -34,22 +34,19 @@ This repository has two things:
   </tr>
 </table>
 
-## Install on macOS
+## Install App
 
-### Homebrew (recommended)
+### Homebrew (Mac)
 
 ```bash
 brew tap wyattx05/memories https://github.com/wyattx05/Project-Memories
 brew install --cask wyattx05/memories/snapchat-memories-viewer
 ```
 
-### Manual download fallback
-
-[Download the latest macOS release](https://github.com/wyattx05/Project-Memories/releases/latest), open the ZIP, and move **Snapchat Memories Viewer.app** to your Applications folder.
-
-On macOS 15 and later, if Gatekeeper blocks this manually downloaded app, open **System Settings > Privacy & Security** and select **Open Anyway**.
+[Releases - Mac, Winodws](https://github.com/wyattx05/Project-Memories/releases/latest)
 
 ### Download Your Snapchat Data
+This process is being updated
 
 1. Visit [Snapchat's Download My Data](https://accounts.snapchat.com/accounts/downloadmydata)
 2. Request your data export
