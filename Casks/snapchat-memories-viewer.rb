@@ -1,6 +1,6 @@
 cask "snapchat-memories-viewer" do
-  version "1.2"
-  sha256 "afc5e8be1cea7b07d6e992a99731621fb6d195a628058058f0c8c32d0c5d6957"
+  version "1.3"
+  sha256 "c9b93a0dd9b94414c4051b607a5d4b68a1a344ef7f42331d163dfe92d39d625c"
 
   url "https://github.com/wyattx05/Project-Memories/releases/download/v#{version}/Snapchat.Memories.Viewer.app.zip"
   name "Snapchat Memories Viewer"
