@@ -8,7 +8,7 @@
 - Electron app that provides a Snapchat-like memories interface for browsing your saved memories offline at ease.
 
 
-## ✨ App Features
+## App Features
 
 - 📱 **Snapchat-Like Interface** - Familiar user interface
 - 🗓️ **Multiple View Modes** - Home, Years, and Places tabs
