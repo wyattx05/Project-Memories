@@ -13,3 +13,11 @@
 - Time Ago Display for Flashbacks
 - Updated interface when in media viewer
 
+## Version 1.2 
+- App times faster
+- Support large ammount of memories 10k+
+
+## Version 1.3
+- Refreshed app icon
+- Instal Mac app with Brew
+

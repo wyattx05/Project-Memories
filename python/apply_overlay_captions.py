@@ -1,8 +1,14 @@
 #!/usr/bin/env python3
 """
 Apply PNG overlay captions to Snapchat memories.
+
 Takes media files with associated PNG overlays and composites them together,
-replacing the original media file with the overlaid version.
+updating the original media file with the overlaid version.
+
+Usage:
+    python3 apply_overlay_captions.py
+    python3 apply_overlay_captions.py /path/to/memories_folder
+
 """
 
 import os

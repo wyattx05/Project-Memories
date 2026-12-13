@@ -1,1 +1,0 @@
-## Instructions for downloading your memories via the script and curating them with your caption overlays and metadata.

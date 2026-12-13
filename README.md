@@ -1,4 +1,4 @@
-<h1 align="center"><img src="assets/icons/snapchat-memories-iOS-Default-1024@1x.png" alt="Project Memories icon" width="48" height="48" style="vertical-align: middle; margin-right: 12px;">Project Memories</h1>
+<h1><img src="assets/icons/snapchat-memories-iOS-Default-1024@1x.png" width="48" height="48" allign = "center">Snapchat Memories Viewer</h1>
 
 A place to store and view your snapchat memories on-device in an app like experince.
 
@@ -43,10 +43,9 @@ brew tap wyattx05/memories https://github.com/wyattx05/Project-Memories
 brew install --cask wyattx05/memories/snapchat-memories-viewer
 ```
 
-[Releases - Mac, Winodws](https://github.com/wyattx05/Project-Memories/releases/latest)
+[Release 1.3](https://github.com/wyattx05/Project-Memories/releases/latest)
 
 ### Download Your Snapchat Data
-This process is being updated
 
 1. Visit [Snapchat's Download My Data](https://accounts.snapchat.com/accounts/downloadmydata)
 2. Request your data export
@@ -54,12 +53,12 @@ This process is being updated
 
 At this point you should have all your memories, overlays, and metadata in raw form
 
-5. Combine all your memories into a single folder named **memories_folder** - make sure to include the signle JSON file in that folder
+5. Combine all your memories into a single folder named **memories** (if memories not already in a single folder)
+6. Move the **memories_history.json** file in the **memories** folder
 
 ### Process Your Memories
 
-Place the scripts in the parent folder where the memories folder is being stored. Then, make sure the memories folder is named memories. It should be by default.
-Also make sure to copy the memories_history.json file from the json folder into the memories folder for the last script to run and the memories viewer application to work.
+Place the scripts in the parent folder where the memories folder is being stored.
 
 Run the Python scripts in order:
 
@@ -74,8 +73,6 @@ python python/add_location_names.py
 # 3. Add filenames to JSON
 python python/attach_filenames_to_json.py
 ```
-### This should curate your memories to work with the electron app. if your snapchat memories didn't come downloaded in the zip files, refer to my downloader script also in the Python folder.
-
 
 ### View Your Memories
 
@@ -107,6 +104,5 @@ python python/attach_filenames_to_json.py
 - Built with Electron for cross-platform compatibility
 
 ---
-if you have any questions or concerns please feel free to email me - whanderson024@gmail.com
 
 **Note:** This is an independent project and is not affiliated with Snapchat Inc.

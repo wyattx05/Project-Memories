@@ -7,10 +7,8 @@ from the Location field, performs reverse geocoding to get place names, and adds
 a "Location Name" field to each JSON file.
 
 Usage:
-    python add_location_names.py <memories_folder>
-
-Example:
-    python add_location_names.py /path/to/memories
+    python3 add_location_names.py
+    python3 add_location_names.py /path/to/memories_folder
 """
 
 import json
