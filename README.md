@@ -1,8 +1,9 @@
-<h1><img src="assets/icons/snapchat-memories-iOS-Default-1024@1x.png" width="48" height="48" allign = "center">Snapchat Memories Viewer</h1>
+<div align="center">
+  <img src="assets/icons/snapchat-memories-iOS-Default-1024@1x.png" alt="Snapchat Memories Viewer Logo" width="80" height="80">
+  <h1>Snapchat Memories Viewer</h1>
+  <p>A place to store and view your snapchat memories on-device in an app like experience.</p>
+</div>
 
-A place to store and view your snapchat memories on-device in an app like experince.
-
-This repository has two things:
 - Python scripts to curate your memories (preserving all metadata and captions)
 - Electron app that provides a Snapchat-like memories interface for browsing your saved memories offline at ease.
 
@@ -45,7 +46,7 @@ brew install --cask wyattx05/memories/snapchat-memories-viewer
 
 [Release 1.3](https://github.com/wyattx05/Project-Memories/releases/latest)
 
-### Download Your Snapchat Data
+## Download Your Snapchat Data
 
 1. Visit [Snapchat's Download My Data](https://accounts.snapchat.com/accounts/downloadmydata)
 2. Request your data export
@@ -56,7 +57,7 @@ At this point you should have all your memories, overlays, and metadata in raw f
 5. Combine all your memories into a single folder named **memories** (if memories not already in a single folder)
 6. Move the **memories_history.json** file in the **memories** folder
 
-### Process Your Memories
+## Process Your Memories
 
 Place the scripts in the parent folder where the memories folder is being stored.
 
@@ -74,13 +75,13 @@ python python/add_location_names.py
 python python/attach_filenames_to_json.py
 ```
 
-### View Your Memories
+## View Your Memories
 
 1. Open the app and click the 📁 button
 2. Select your processed memories_folder
 3. Enjoy your memories offline!
 
-## 🛠️ Tech Stack
+## Tech Stack
 
 **Desktop App:**
 - [Electron](https://www.electronjs.org/) - Cross-platform desktop framework
@@ -97,7 +98,7 @@ python python/attach_filenames_to_json.py
 - [Nominatim](https://nominatim.org/) - OpenStreetMap reverse geocoding
 
 
-## 💡 Acknowledgments
+## Acknowledgments
 
 - Inspired by the Snapchat Memories experience
 - Uses OpenStreetMap's Nominatim for location data
