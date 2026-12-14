@@ -6,6 +6,8 @@
  * preload script to interact with Node.js features securely.
  */
 
+let selectedMemoriesRoot = null;
+
 /**
  * Setup clear memories button
  */
@@ -35,6 +37,7 @@ function setupClearMemories() {
             if (result.success) {
                 // Clear in-memory data
                 memoriesData = [];
+                resetPhoneSharingUi('Sharing stopped because the saved library was cleared.');
                 
                 // Clear all displays
                 document.getElementById('flashbacks-grid').innerHTML = '';
@@ -113,6 +116,8 @@ function setupFolderSelection() {
  * @param {string} folderPath - Path to the selected folder
  */
 async function processFiles(files, folderPath) {
+    resetPhoneSharingUi('Sharing stopped because the selected folder changed.');
+    selectedMemoriesRoot = folderPath;
     // Clear existing memories
     memoriesData = [];
 
@@ -257,7 +262,7 @@ function createMemoryRecord(memoryData, mediaFile, mediaUrl, fallbackFilename = 
  * Save memories data to persistent storage
  */
 async function saveMemoriesData() {
-    if (!window.electron || memoriesData.length === 0) {
+    if (!window.electron) {
         return;
     }
     
@@ -273,7 +278,7 @@ async function saveMemoriesData() {
             mediaPath: m.mediaFile ? m.mediaFile.path : null
         }));
         
-        const result = await window.electron.saveMemoriesData(dataToSave);
+        const result = await window.electron.saveMemoriesData(dataToSave, selectedMemoriesRoot);
         
         if (result.success) {
             showNotification('Data saved successfully');
@@ -299,6 +304,8 @@ async function loadMemoriesData() {
         if (!result.success) {
             return false;
         }
+
+        selectedMemoriesRoot = result.root || null;
         
         // Restore memories data and use file URLs so large libraries are not loaded into memory.
         memoriesData = [];
@@ -332,6 +339,65 @@ async function loadMemoriesData() {
         console.error('Error loading memories data:', error);
         return false;
     }
+}
+
+function setupPhoneSharing() {
+    const modal = document.getElementById('phone-share-modal');
+    const status = document.getElementById('phone-share-status');
+    const connection = document.getElementById('phone-share-connection');
+    const startButton = document.getElementById('phone-share-start');
+    const stopButton = document.getElementById('phone-share-stop');
+    const openModal = () => {
+        modal.classList.add('show');
+        modal.setAttribute('aria-hidden', 'false');
+    };
+    const closeModal = () => {
+        modal.classList.remove('show');
+        modal.setAttribute('aria-hidden', 'true');
+    };
+
+    document.getElementById('phone-share-btn').addEventListener('click', openModal);
+    document.getElementById('phone-share-close').addEventListener('click', closeModal);
+    modal.addEventListener('click', event => { if (event.target === modal) closeModal(); });
+
+    startButton.addEventListener('click', async () => {
+        startButton.disabled = true;
+        status.textContent = 'Starting local sharing…';
+        try {
+            const result = await window.electron.startPhoneSharing();
+            if (!result.success) {
+                status.textContent = result.error || 'Could not start phone sharing.';
+                return;
+            }
+            document.getElementById('phone-share-qr').src = result.qrDataUrl;
+            document.getElementById('phone-share-url').textContent = result.url;
+            status.textContent = `Sharing ${result.count} memories on this local network. Anyone with this QR code or link can view them until you stop sharing.`;
+            connection.hidden = false;
+            startButton.hidden = true;
+            stopButton.hidden = false;
+        } catch (error) {
+            status.textContent = error.message || 'Could not start phone sharing.';
+        } finally {
+            startButton.disabled = false;
+        }
+    });
+
+    stopButton.addEventListener('click', async () => {
+        await window.electron.stopPhoneSharing();
+        resetPhoneSharingUi('Phone sharing stopped.');
+    });
+}
+
+function resetPhoneSharingUi(message) {
+    const connection = document.getElementById('phone-share-connection');
+    const startButton = document.getElementById('phone-share-start');
+    const stopButton = document.getElementById('phone-share-stop');
+    const status = document.getElementById('phone-share-status');
+    if (!connection || !startButton || !stopButton || !status) return;
+    connection.hidden = true;
+    startButton.hidden = false;
+    stopButton.hidden = true;
+    status.textContent = message;
 }
 
 /**
@@ -473,6 +539,9 @@ function initializeElectron() {
     
     // Setup clear memories button
     setupClearMemories();
+
+    // Setup the local phone companion
+    setupPhoneSharing();
     
     // Check Python availability
     checkPythonAvailability();

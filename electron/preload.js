@@ -33,8 +33,8 @@ contextBridge.exposeInMainWorld('electron', {
    * @param {Object} data - Memories data to save
    * @returns {Promise<{success: boolean, path?: string, error?: string}>}
    */
-  saveMemoriesData: (data) => {
-    return ipcRenderer.invoke('save-memories-data', data);
+  saveMemoriesData: (data, root) => {
+    return ipcRenderer.invoke('save-memories-data', data, root);
   },
 
   /**
@@ -113,5 +113,8 @@ contextBridge.exposeInMainWorld('electron', {
    */
   getFileUrl: (filePath) => {
     return ipcRenderer.invoke('get-file-url', filePath);
-  }
+  },
+
+  startPhoneSharing: () => ipcRenderer.invoke('start-phone-sharing'),
+  stopPhoneSharing: () => ipcRenderer.invoke('stop-phone-sharing')
 });

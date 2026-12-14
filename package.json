@@ -1,6 +1,6 @@
 {
   "name": "snapchat-memories-viewer",
-  "version": "1.3",
+  "version": "1.3.0",
   "description": "A desktop application for viewing Snapchat Memories",
   "main": "electron/main.js",
   "scripts": {
@@ -57,5 +57,8 @@
       "category": "Graphics",
       "icon": "assets/icons/icon.png"
     }
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4"
   }
 }

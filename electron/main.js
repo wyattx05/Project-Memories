@@ -1,10 +1,15 @@
 const { app, BrowserWindow, ipcMain, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs').promises;
+const http = require('http');
+const os = require('os');
+const crypto = require('crypto');
+const QRCode = require('qrcode');
 const { spawn } = require('child_process');
 const { pathToFileURL } = require('url');
 
 let mainWindow;
+let phoneShare = null;
 
 /**
  * Create the main application window
@@ -158,6 +163,7 @@ function setupIpcHandlers() {
       }
 
       const folderPath = result.filePaths[0];
+      await stopPhoneSharing();
       
       // Read all files in the directory recursively
       const files = await readDirectoryRecursive(folderPath);
@@ -208,7 +214,7 @@ function setupIpcHandlers() {
   /**
    * IPC Handler: Save memories data to app data directory
    */
-  ipcMain.handle('save-memories-data', async (event, data) => {
+  ipcMain.handle('save-memories-data', async (event, data, root) => {
     try {
       const appDataPath = getAppDataPath();
       const memoriesFilePath = path.join(appDataPath, 'memories-data.json');
@@ -217,7 +223,7 @@ function setupIpcHandlers() {
       await fs.mkdir(appDataPath, { recursive: true });
       
       // Save the data
-      await fs.writeFile(memoriesFilePath, JSON.stringify(data, null, 2), 'utf-8');
+      await fs.writeFile(memoriesFilePath, JSON.stringify({ root, memories: data }, null, 2), 'utf-8');
       
       return { success: true, path: memoriesFilePath };
     } catch (error) {
@@ -243,9 +249,9 @@ function setupIpcHandlers() {
       
       // Read and parse the data
       const content = await fs.readFile(memoriesFilePath, 'utf-8');
-      const data = JSON.parse(content);
+      const saved = JSON.parse(content);
       
-      return { success: true, data: data };
+      return { success: true, data: Array.isArray(saved) ? saved : saved.memories, root: Array.isArray(saved) ? null : saved.root };
     } catch (error) {
       console.error('Error loading memories data:', error);
       return { success: false, error: error.message };
@@ -257,6 +263,7 @@ function setupIpcHandlers() {
    */
   ipcMain.handle('clear-memories-data', async () => {
     try {
+      await stopPhoneSharing();
       const appDataPath = getAppDataPath();
       const memoriesFilePath = path.join(appDataPath, 'memories-data.json');
       
@@ -388,6 +395,153 @@ function setupIpcHandlers() {
       documents: app.getPath('documents')
     };
   });
+
+  ipcMain.handle('start-phone-sharing', async () => startPhoneSharing());
+  ipcMain.handle('stop-phone-sharing', async () => {
+    await stopPhoneSharing();
+    return { success: true };
+  });
+}
+
+const mediaTypes = {
+  '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.gif': 'image/gif',
+  '.mp4': 'video/mp4', '.mov': 'video/quicktime', '.webm': 'video/webm'
+};
+
+function authorized(request, token) {
+  const bearer = request.headers.authorization?.startsWith('Bearer ')
+    ? request.headers.authorization.slice(7)
+    : null;
+  const queryToken = new URL(request.url, 'http://localhost').searchParams.get('token');
+  const candidate = bearer || queryToken || '';
+  const candidateBuffer = Buffer.from(candidate);
+  const tokenBuffer = Buffer.from(token);
+  return candidateBuffer.length === tokenBuffer.length && crypto.timingSafeEqual(candidateBuffer, tokenBuffer);
+}
+
+function getLocalAddress() {
+  const addresses = Object.values(os.networkInterfaces()).flat().filter(item => item && !item.internal && item.family === 'IPv4');
+  const preferred = addresses.find(item => /^192\.168\./.test(item.address))
+    || addresses.find(item => /^10\./.test(item.address))
+    || addresses.find(item => /^172\.(1[6-9]|2\d|3[01])\./.test(item.address));
+  return preferred?.address || addresses[0]?.address || null;
+}
+
+async function startPhoneSharing() {
+  await stopPhoneSharing();
+  try {
+    const storedPath = path.join(getAppDataPath(), 'memories-data.json');
+    const saved = JSON.parse(await fs.readFile(storedPath, 'utf8'));
+    const root = saved.root;
+    const memories = Array.isArray(saved) ? saved : saved.memories;
+    if (!root || !Array.isArray(memories) || memories.length === 0) {
+      return { success: false, error: 'Select a Memories folder and wait for it to finish loading before starting phone sharing.' };
+    }
+    const rootRealPath = await fs.realpath(root);
+    const records = [];
+    const byId = new Map();
+    for (const memory of memories) {
+      if (!memory.mediaPath) continue;
+      const mediaPath = path.resolve(memory.mediaPath);
+      const relativePath = path.relative(path.resolve(root), mediaPath);
+      if (!relativePath || relativePath === '..' || relativePath.startsWith(`..${path.sep}`) || path.isAbsolute(relativePath)) continue;
+      const ext = path.extname(mediaPath).toLowerCase();
+      if (!mediaTypes[ext]) continue;
+      const id = String(records.length);
+      records.push({
+        id,
+        filename: memory.filename || path.basename(mediaPath),
+        mediaName: memory.mediaName || path.basename(mediaPath),
+        date: memory.date || '',
+        mediaType: memory.mediaType || 'Unknown',
+        location: memory.location || '',
+        locationName: memory.locationName || null
+      });
+      byId.set(id, mediaPath);
+    }
+    if (!records.length) return { success: false, error: 'No supported photo or video files were found in the selected folder.' };
+
+    const address = getLocalAddress();
+    if (!address) return { success: false, error: 'No Wi-Fi or local network connection was found. Connect this computer to the same Wi-Fi as your phone and try again.' };
+    const token = crypto.randomBytes(32).toString('hex');
+
+    const server = http.createServer(async (request, response) => {
+      const requestUrl = new URL(request.url, 'http://localhost');
+      response.setHeader('X-Content-Type-Options', 'nosniff');
+      response.setHeader('Referrer-Policy', 'no-referrer');
+      response.setHeader('Cache-Control', 'no-store');
+      if (requestUrl.pathname === '/favicon.ico') { response.writeHead(204).end(); return; }
+      if (request.method === 'GET' && ['/phone.css', '/phone.js'].includes(requestUrl.pathname)) {
+        const name = path.basename(requestUrl.pathname);
+        const type = name.endsWith('.css') ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8';
+        try {
+          const file = await fs.readFile(path.join(__dirname, '../src', name));
+          response.writeHead(200, { 'Content-Type': type }).end(file);
+        } catch { response.writeHead(404).end('Not found.'); }
+        return;
+      }
+      if (!authorized(request, token)) { response.writeHead(401, { 'Content-Type': 'text/plain' }).end('Sharing session expired.'); return; }
+      if (request.method === 'GET' && requestUrl.pathname === '/') {
+        try {
+          const html = await fs.readFile(path.join(__dirname, '../src/phone.html'));
+          response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(html);
+        } catch { response.writeHead(500).end('Phone viewer unavailable.'); }
+        return;
+      }
+      if (request.method === 'GET' && requestUrl.pathname === '/api/memories') {
+        response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' }).end(JSON.stringify({ memories: records }));
+        return;
+      }
+      const mediaMatch = requestUrl.pathname.match(/^\/media\/(\d+)$/);
+      if (request.method === 'GET' && mediaMatch) {
+        const mediaPath = byId.get(mediaMatch[1]);
+        if (!mediaPath) { response.writeHead(404).end('Media not found.'); return; }
+        try {
+          const actualPath = await fs.realpath(mediaPath);
+          const relativePath = path.relative(rootRealPath, actualPath);
+          if (!relativePath || relativePath === '..' || relativePath.startsWith(`..${path.sep}`) || path.isAbsolute(relativePath)) { response.writeHead(403).end('Forbidden.'); return; }
+          const stat = await fs.stat(actualPath);
+          const mimeType = mediaTypes[path.extname(actualPath).toLowerCase()];
+          const range = request.headers.range;
+          if (range && mimeType.startsWith('video/')) {
+            const match = range.match(/bytes=(\d*)-(\d*)/);
+            if (!match) { response.writeHead(416, { 'Content-Range': `bytes */${stat.size}` }).end(); return; }
+            const start = match[1] ? Number(match[1]) : Math.max(0, stat.size - Number(match[2]));
+            const end = match[2] && match[1] ? Math.min(Number(match[2]), stat.size - 1) : stat.size - 1;
+            if (start > end || start >= stat.size) { response.writeHead(416, { 'Content-Range': `bytes */${stat.size}` }).end(); return; }
+            response.writeHead(206, { 'Content-Type': mimeType, 'Accept-Ranges': 'bytes', 'Content-Range': `bytes ${start}-${end}/${stat.size}`, 'Content-Length': end - start + 1 });
+            fsSync.createReadStream(actualPath, { start, end }).pipe(response);
+          } else {
+            response.writeHead(200, { 'Content-Type': mimeType, 'Content-Length': stat.size, ...(mimeType.startsWith('video/') ? { 'Accept-Ranges': 'bytes' } : {}) });
+            fsSync.createReadStream(actualPath).pipe(response);
+          }
+        } catch { if (!response.headersSent) response.writeHead(404).end('Media file unavailable.'); }
+        return;
+      }
+      response.writeHead(404, { 'Content-Type': 'text/plain' }).end('Not found.');
+    });
+
+    const port = await new Promise((resolve, reject) => {
+      server.once('error', reject);
+      server.listen(0, '0.0.0.0', () => resolve(server.address().port));
+    });
+    phoneShare = { server, token };
+    const url = `http://${address}:${port}/?token=${token}`;
+    const qrDataUrl = await QRCode.toDataURL(url, { margin: 2, width: 260, errorCorrectionLevel: 'M' });
+    return { success: true, url, qrDataUrl, count: records.length };
+  } catch (error) {
+    await stopPhoneSharing();
+    return { success: false, error: error.message || 'Could not start phone sharing.' };
+  }
+}
+
+const fsSync = require('fs');
+
+async function stopPhoneSharing() {
+  if (!phoneShare) return;
+  const active = phoneShare;
+  phoneShare = null;
+  await new Promise(resolve => active.server.close(() => resolve()));
 }
 
 /**
@@ -409,9 +563,14 @@ app.whenReady().then(() => {
 
 // Quit when all windows are closed (except on macOS)
 app.on('window-all-closed', () => {
+  stopPhoneSharing();
   if (process.platform !== 'darwin') {
     app.quit();
   }
+});
+
+app.on('before-quit', () => {
+  stopPhoneSharing();
 });
 
 // Security: Prevent navigation to external URLs

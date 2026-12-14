@@ -14,6 +14,7 @@
             <div class="header-title">Memories</div>
             <div class="header-icons">
                 <button class="icon-btn" id="source-btn" title="Select memories folder">📁</button>
+                <button class="icon-btn" id="phone-share-btn" title="View memories on your phone" aria-label="View memories on your phone">📱</button>
                 <button class="icon-btn" id="clear-btn" title="Clear all memories">🗑️</button>
                 <button class="icon-btn" id="theme-toggle">🌙</button>
             </div>
@@ -71,6 +72,24 @@
                 <div class="empty-state" id="places-empty-state">
                     No memories by place yet.
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="phone-share-modal" class="modal phone-share-modal" aria-hidden="true">
+        <div class="phone-share-card">
+            <button class="modal-close" id="phone-share-close" aria-label="Close">&times;</button>
+            <div class="section-title">View on your phone</div>
+            <p class="phone-share-copy">Keep this computer awake and connect your phone to the same Wi-Fi network.</p>
+            <div id="phone-share-status" class="phone-share-status">Ready to share your selected Memories folder.</div>
+            <div id="phone-share-connection" class="phone-share-connection" hidden>
+                <img id="phone-share-qr" alt="Scan this QR code with your phone camera">
+                <div id="phone-share-url" class="phone-share-url"></div>
+                <p>Scan the code with your phone camera, then open the link.</p>
+            </div>
+            <div class="phone-share-actions">
+                <button id="phone-share-start" class="phone-share-action primary">Start sharing</button>
+                <button id="phone-share-stop" class="phone-share-action" hidden>Stop sharing</button>
             </div>
         </div>
     </div>

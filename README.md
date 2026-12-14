@@ -15,6 +15,7 @@
 - 🗺️ **Location Grouping** - Automatic reverse geocoding for place names
 - 📅 **Year Organization** - Browse memories by year and month
 - 🎬 **Full Media Support** - View images and videos with complete metadata
+- 📲 **Phone Companion** - Browse memories in a mobile web view over your local Wi-Fi
 - ✨ **Flashbacks** - Random memory flashbacks
 - 🔒 **Privacy First** - No internet required to view memories, all local
 
@@ -80,6 +81,15 @@ python python/attach_filenames_to_json.py
 1. Open the app and click the 📁 button
 2. Select your processed memories_folder
 3. Enjoy your memories offline!
+
+### View Memories on Your Phone
+
+1. Keep the desktop app open and select your processed Memories folder.
+2. Click the phone icon and choose **Start sharing**.
+3. Connect your phone to the same Wi-Fi network and scan the QR code.
+4. Choose **Stop sharing** in the desktop app when you are done.
+
+The phone companion streams the selected photos and videos from the computer. The computer must stay on and connected while you browse. Sharing uses your local network and a temporary link; anyone who can access that link while sharing is active can view the library. It does not upload memories to a cloud service.
 
 ## Tech Stack
 

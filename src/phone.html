@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#090909">
+  <meta name="referrer" content="no-referrer">
+  <title>Memories</title>
+  <link rel="stylesheet" href="phone.css">
+</head>
+<body>
+  <header class="topbar"><div><strong>Memories</strong><span id="memory-count"></span></div><button id="refresh-btn" aria-label="Refresh">↻</button></header>
+  <main>
+    <div class="filter-row"><label for="year-filter">Year</label><select id="year-filter"><option value="all">All memories</option></select></div>
+    <div id="status" class="status">Connecting to your library…</div>
+    <div id="grid" class="grid" aria-label="Memories"></div>
+  </main>
+  <section id="viewer" class="viewer" hidden aria-label="Memory viewer">
+    <button class="close" id="close-viewer" aria-label="Close">×</button>
+    <button class="nav prev" id="previous-memory" aria-label="Previous memory">‹</button>
+    <div class="viewer-media" id="viewer-media"></div>
+    <button class="nav next" id="next-memory" aria-label="Next memory">›</button>
+    <div class="caption"><div id="viewer-date"></div><div id="viewer-location"></div><small id="viewer-filename"></small></div>
+  </section>
+  <script src="phone.js"></script>
+</body>
+</html>
