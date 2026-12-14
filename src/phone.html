@@ -10,10 +10,14 @@
 </head>
 <body>
   <header class="topbar"><div><strong>Memories</strong><span id="memory-count"></span></div><button id="refresh-btn" aria-label="Refresh">↻</button></header>
+  <nav class="tabs" role="tablist" aria-label="Memory views">
+    <button class="tab active" type="button" role="tab" aria-selected="true" data-view="home">Home</button>
+    <button class="tab" type="button" role="tab" aria-selected="false" data-view="years">Years</button>
+    <button class="tab" type="button" role="tab" aria-selected="false" data-view="places">Places</button>
+  </nav>
   <main>
-    <div class="filter-row"><label for="year-filter">Year</label><select id="year-filter"><option value="all">All memories</option></select></div>
     <div id="status" class="status">Connecting to your library…</div>
-    <div id="grid" class="grid" aria-label="Memories"></div>
+    <div id="sections" aria-live="polite"></div>
   </main>
   <section id="viewer" class="viewer" hidden aria-label="Memory viewer">
     <button class="close" id="close-viewer" aria-label="Close">×</button>
